@@ -28,27 +28,29 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract project ZIP
         run: |
           ZIP=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "Project ZIP not found"
-            exit 1
-          fi
+          test -n "$ZIP" || { echo "ZIP topilmadi"; exit 1; }
           mkdir extracted
           unzip -q "$ZIP" -d extracted
           PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle -print -quit)")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          test -f "$PROJECT_DIR/app/build.gradle"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Prepare APK
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" AppMirror-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AppMirror-APK
-          path: extracted/AppMirror-Studio/app/build/outputs/apk/debug/app-debug.apk
-          
+          path: AppMirror-debug.apk
